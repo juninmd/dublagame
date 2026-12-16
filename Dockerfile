@@ -16,6 +16,9 @@ COPY public ./public
 
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
 EXPOSE 3000
+# /data precisa nascer do usuario do app: o volume novo herda esse dono.
+# uid 1000 (usuario bun da imagem) e o mesmo do chown no initContainer do k8s.
+RUN mkdir -p /data && chown bun:bun /data
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD curl -fsS http://127.0.0.1:3000/healthz || exit 1
@@ -23,5 +26,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
 CMD ["bun", "src/index.ts"]
 
 # executa app sem privilegio (DS-0002)
-RUN groupadd -g 10001 app && useradd -u 10001 -m -g app -s /bin/sh app
-USER app
+USER bun
