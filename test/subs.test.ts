@@ -35,6 +35,14 @@ describe("parseVtt", () => {
     expect(cues[0].words.map((w) => w.w)).toEqual(["Tom", "&", "Jerry", "<3", "ok", "'sim'"]);
   });
 
+  test("nao funde falas curtas de oradores diferentes", () => {
+    const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:01.800\nALICE: oi\n\n00:00:01.900 --> 00:00:02.800\nBOB: tchau";
+    expect(parseVtt(vtt).map((c) => [c.text, c.char])).toEqual([
+      ["ALICE: oi", "c1"],
+      ["BOB: tchau", "c1"],
+    ]);
+  });
+
   test("nomes que nao sao entidades, como &constructor;, ficam como estao", () => {
     const cues = parseVtt("WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nisso &constructor; e &toString; ok &amp;");
     expect(cues[0].text).toBe("isso &constructor; e &toString; ok &");

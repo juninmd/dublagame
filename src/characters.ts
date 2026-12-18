@@ -1,5 +1,6 @@
 import { AI } from "./config";
 import type { Character, Cue } from "./db";
+import { SPEAKER_RE } from "./subs";
 
 const PALETTE = ["#ff5d73", "#4cc9f0", "#ffd166", "#8ac926", "#c77dff", "#ff9f1c"];
 
@@ -14,7 +15,7 @@ function bySpeakerPrefix(cues: Cue[]): { characters: Character[]; cues: Cue[] } 
   const names = new Map<string, string>();
   let tagged = 0;
   for (const c of cues) {
-    const m = c.text.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .]{1,18}?)\s*:\s*(.+)$/);
+    const m = c.text.match(SPEAKER_RE);
     if (!m) continue;
     const key = m[1].trim().toLowerCase();
     if (!names.has(key)) names.set(key, m[1].trim());
@@ -26,7 +27,7 @@ function bySpeakerPrefix(cues: Cue[]): { characters: Character[]; cues: Cue[] } 
   const characters = order.map((n, i) => mkChar(i, n));
   let last = characters[0].id;
   const out = cues.map((c) => {
-    const m = c.text.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .]{1,18}?)\s*:\s*(.+)$/);
+    const m = c.text.match(SPEAKER_RE);
     if (!m) return { ...c, char: last };
     const idx = order.findIndex((n) => n.toLowerCase() === m[1].trim().toLowerCase());
     last = characters[Math.max(idx, 0)].id;

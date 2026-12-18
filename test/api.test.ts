@@ -29,6 +29,12 @@ test("PUT cast com JSON invalido responde 400 em vez de 500", async () => {
   expect((await put("[1]")).status).toBe(400);
 });
 
+test("PUT cast recusa names/assign que nao sao objeto", async () => {
+  expect((await put(JSON.stringify({ names: "abc" }))).status).toBe(400);
+  expect((await put(JSON.stringify({ assign: [] }))).status).toBe(400);
+  expect((await put(JSON.stringify({ assign: null }))).status).toBe(400);
+});
+
 test("PUT cast ignora nomes que nao sao string", async () => {
   const res = await put(JSON.stringify({ names: { c1: 42, c2: "  Bia  " } }));
   expect(res.status).toBe(200);

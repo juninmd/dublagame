@@ -94,6 +94,10 @@ app.put("/api/videos/:id/cast", async (c) => {
     assign?: Record<string, string>;
   } | null;
   if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "corpo invalido" }, 400);
+  const plainObject = (x: unknown): x is Record<string, unknown> =>
+    Boolean(x) && typeof x === "object" && !Array.isArray(x);
+  if (body.names !== undefined && !plainObject(body.names)) return c.json({ error: "corpo invalido" }, 400);
+  if (body.assign !== undefined && !plainObject(body.assign)) return c.json({ error: "corpo invalido" }, 400);
 
   let characters = JSON.parse(v.characters ?? "[]") as Character[];
   for (const [id, name] of Object.entries(body.names ?? {})) {

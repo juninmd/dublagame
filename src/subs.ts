@@ -5,6 +5,9 @@ type Json3Event = { tStartMs?: number; dDurationMs?: number; aAppend?: number; s
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
+/** Prefixo de orador em legenda manual: "NOME: fala". */
+export const SPEAKER_RE = /^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .]{1,18}?)\s*:\s*(.+)$/;
+
 /** Distribui palavras uniformemente quando a legenda nao tem tempo por palavra. */
 const spread = (tokens: string[], start: number, end: number) => {
   const step = (end - start) / Math.max(tokens.length, 1);
@@ -87,7 +90,10 @@ function mergeShort(cues: Cue[]): Cue[] {
     const prev = out[out.length - 1];
     const tooShort = c.end - c.start < 1.2;
     const glued = prev && c.start - prev.end < 0.35;
-    if (prev && tooShort && glued && prev.end - prev.start < 8) {
+    // Falas com orador explicito nao podem ser fundidas: o prefixo do segundo
+    // cue viraria texto do primeiro e a deteccao de elenco perderia o segundo.
+    const tagged = SPEAKER_RE.test(c.text) || (prev ? SPEAKER_RE.test(prev.text) : false);
+    if (prev && tooShort && glued && prev.end - prev.start < 8 && !tagged) {
       prev.end = c.end;
       prev.text = `${prev.text} ${c.text}`;
       prev.words.push(...c.words);
