@@ -5,6 +5,8 @@ const video = $("#video");
 let data = null;
 let mine = new Set();
 let session = null; // { rec, chunks, samples, offset, cursor, score[], combo }
+let paintedKey = ""; // cache do cue desenhado no karaoke
+let wordEls = [];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Titulo/legenda vem do YouTube e nomes/jogador de qualquer visitante: nunca entram crus no innerHTML.
@@ -30,6 +32,7 @@ async function load() {
   video.src = `/media/${videoId}/video.mp4`;
   video.volume = 0.55;
   $("#player").value = localStorage.getItem("dg_player") ?? "";
+  paintedKey = "";
   renderCast();
   renderEditor();
   renderBoard();
@@ -72,11 +75,23 @@ function renderEditor() {
 
   for (const sel of document.querySelectorAll("#editor select")) {
     sel.addEventListener("change", () => {
-      if (sel.value !== "__new") return;
+      const cue = data.cues[+sel.dataset.i];
+      if (!cue) return;
+      if (sel.value !== "__new") {
+        cue.char = sel.value;
+        return;
+      }
+      if (data.characters.length >= 6) {
+        msg($("#msg"), "máximo de 6 personagens", "err");
+        sel.value = cue.char;
+        return;
+      }
       const name = prompt("Nome do personagem:");
-      if (!name) return (sel.value = data.cues[+sel.dataset.i].char);
+      const clean = (name ?? "").trim().slice(0, 24);
+      if (!clean) return (sel.value = cue.char);
       const id = `c${data.characters.length + 1}`;
-      data.characters.push({ id, name, color: "#c77dff" });
+      data.characters.push({ id, name: clean, color: "#c77dff" });
+      cue.char = id;
       renderCast();
       renderEditor();
     });
@@ -89,18 +104,25 @@ $("#saveCast").addEventListener("click", async () => {
     if (sel.value !== "__new") assign[sel.dataset.i] = sel.value;
   }
   const names = Object.fromEntries(data.characters.map((c) => [c.id, c.name]));
-  const res = await fetch(`/api/videos/${videoId}/cast`, {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ names, assign }),
-  });
-  const out = await res.json();
-  data.characters = out.characters;
-  data.cues = out.cues;
-  renderCast();
-  renderEditor();
-  msg($("#msg"), "elenco salvo ✓");
-  setTimeout(() => msg($("#msg"), ""), 2000);
+  try {
+    const res = await fetch(`/api/videos/${videoId}/cast`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ names, assign }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error ?? "falhou ao salvar");
+    data.characters = out.characters;
+    data.cues = out.cues;
+    mine = new Set([...mine].filter((id) => data.characters.some((c) => c.id === id)));
+    paintedKey = "";
+    renderCast();
+    renderEditor();
+    msg($("#msg"), "elenco salvo ✓");
+    setTimeout(() => msg($("#msg"), ""), 2000);
+  } catch (err) {
+    msg($("#msg"), err.message ?? "falhou ao salvar", "err");
+  }
 });
 
 /* ---------- karaoke ---------- */
@@ -112,51 +134,72 @@ function paint(t) {
   const active = cues.find((c) => t >= c.start - 0.05 && t <= c.end + 0.25);
   const next = cues.find((c) => c.start > t);
   const now = $("#cueNow");
+  const timer = $("#timerFill");
 
   if (active) {
     const ch = charById(active.char);
     const isMine = mine.has(active.char);
-    now.className = `cue-now ${isMine ? "mine" : "other"}`;
-    now.style.setProperty("--c", ch?.color ?? "#fff");
-    now.innerHTML =
-      (isMine ? "" : `<span class="who">${esc(ch?.name)}: </span>`) +
-      active.words
-        .map((w, k) => {
-          const nextT = active.words[k + 1]?.t ?? active.end;
-          const on = t >= w.t - 0.05;
-          const cur = on && t < nextT;
-          return `<span class="w ${on ? "on" : ""} ${cur ? "cur" : ""}">${esc(w.w)}</span>`;
-        })
-        .join(" ");
+    const key = `a${active.i}`;
+    if (paintedKey !== key) {
+      paintedKey = key;
+      now.className = `cue-now ${isMine ? "mine" : "other"}`;
+      now.style.setProperty("--c", ch?.color ?? "#fff");
+      now.innerHTML =
+        (isMine ? "" : `<span class="who">${esc(ch?.name)}: </span>`) +
+        active.words.map((w) => `<span class="w">${esc(w.w)}</span>`).join(" ");
+      wordEls = [...now.querySelectorAll(".w")];
+    }
+    // So as classes das palavras mudam a cada frame; o HTML e refeito por fala.
+    active.words.forEach((w, k) => {
+      const nextT = active.words[k + 1]?.t ?? active.end;
+      const on = t >= w.t - 0.05;
+      const cls = `w${on ? " on" : ""}${on && t < nextT ? " cur" : ""}`;
+      const el = wordEls[k];
+      if (el && el.className !== cls) el.className = cls;
+    });
     const p = clamp((t - active.start) / Math.max(active.end - active.start, 0.1), 0, 1);
-    $("#timerFill").style.width = `${p * 100}%`;
-    $("#timerFill").className = isMine ? "mine" : "";
+    timer.style.width = `${p * 100}%`;
+    timer.className = isMine ? "mine" : "";
   } else if (next) {
     const ch = charById(next.char);
     const inSec = next.start - t;
     const isMine = mine.has(next.char);
-    now.className = "cue-now waiting";
-    now.innerHTML = isMine
-      ? `<span class="prep">tua vez em ${inSec.toFixed(1)}s</span><br />${esc(next.text)}`
-      : `<span class="prep">${esc(ch?.name)} fala em ${inSec.toFixed(1)}s</span>`;
-    $("#timerFill").style.width = `${clamp(1 - inSec / 3, 0, 1) * 100}%`;
-    $("#timerFill").className = isMine ? "prep" : "";
+    const key = `n${next.i}${isMine ? "m" : "o"}`;
+    if (paintedKey !== key) {
+      paintedKey = key;
+      now.className = "cue-now waiting";
+      now.innerHTML = isMine
+        ? `<span class="prep"></span><br />${esc(next.text)}`
+        : `<span class="prep"></span>`;
+    }
+    const prep = now.querySelector(".prep");
+    if (prep) prep.textContent = isMine ? `tua vez em ${inSec.toFixed(1)}s` : `${ch?.name ?? "Personagem"} fala em ${inSec.toFixed(1)}s`;
+    timer.style.width = `${clamp(1 - inSec / 3, 0, 1) * 100}%`;
+    timer.className = isMine ? "prep" : "";
   } else {
-    now.className = "cue-now";
-    now.textContent = "fim das falas 🎉";
-    $("#timerFill").style.width = "0%";
+    if (paintedKey !== "end") {
+      paintedKey = "end";
+      now.className = "cue-now";
+      now.textContent = "fim das falas 🎉";
+    }
+    timer.style.width = "0%";
   }
 
-  const upcoming = cues.filter((c) => c.start > t && mine.has(c.char))[0];
+  const upcoming = cues.find((c) => c.start > t && mine.has(c.char));
   $("#cueNext").textContent = upcoming && upcoming !== active ? `→ ${upcoming.text}` : "";
 
   // silencia o original enquanto o teu personagem fala: a voz dele nao pode
   // competir com a tua nem vazar no microfone. Margem cobre o rabo da fala.
   const base = Number($("#vol").value) / 100;
-  const mineTalking = data.cues.some(
-    (c) => mine.has(c.char) && t >= c.start - 0.25 && t <= c.end + 0.25,
-  );
-  video.volume = mineTalking && !$("#practice").checked ? 0 : base;
+  let mineTalking = false;
+  for (const c of cues) {
+    if (mine.has(c.char) && t >= c.start - 0.25 && t <= c.end + 0.25) {
+      mineTalking = true;
+      break;
+    }
+  }
+  const wantVol = mineTalking && !$("#practice").checked ? 0 : base;
+  if (Math.abs(video.volume - wantVol) > 1e-4) video.volume = wantVol;
 }
 
 let rafId = 0;
@@ -294,7 +337,8 @@ function reset() {
 
 async function finish() {
   const s = session;
-  if (!s) return;
+  if (!s || s.finishing) return;
+  s.finishing = true;
   video.pause();
   cancelAnimationFrame(rafId);
   clearInterval(s.tick);
@@ -304,32 +348,41 @@ async function finish() {
     return reset();
   }
 
-  const blob = await new Promise((res) => {
-    s.rec.onstop = () => res(new Blob(s.chunks, { type: "audio/webm" }));
-    s.rec.state !== "inactive" ? s.rec.stop() : res(new Blob(s.chunks, { type: "audio/webm" }));
-  });
-  s.stream.getTracks().forEach((t) => t.stop());
-  s.ctx.close();
+  let saved = false;
+  try {
+    const blob = await new Promise((res) => {
+      s.rec.onstop = () => res(new Blob(s.chunks, { type: "audio/webm" }));
+      if (s.rec.state !== "inactive") s.rec.stop();
+      else res(new Blob(s.chunks, { type: "audio/webm" }));
+    });
 
-  // reavalia com a amostragem completa
-  const results = s.myCues.map((c) => ({ i: c.i, ...scoreCue(c, s.samples) }));
-  const avg = results.length ? results.reduce((a, r) => a + r.score, 0) / results.length : 0;
+    // reavalia com a amostragem completa
+    const results = s.myCues.map((c) => ({ i: c.i, ...scoreCue(c, s.samples) }));
+    const avg = results.length ? results.reduce((a, r) => a + r.score, 0) / results.length : 0;
 
-  const fd = new FormData();
-  fd.append("audio", blob, "take.webm");
-  fd.append("player", $("#player").value.trim() || "Jogador");
-  fd.append("characters", [...mine].join(","));
-  fd.append("offset", String(s.offset));
-  fd.append("score", String(Math.round(avg)));
-  fd.append("detail", JSON.stringify(results));
-  localStorage.setItem("dg_player", $("#player").value.trim());
+    const fd = new FormData();
+    fd.append("audio", blob, "take.webm");
+    fd.append("player", $("#player").value.trim() || "Jogador");
+    fd.append("characters", [...mine].join(","));
+    fd.append("offset", String(s.offset));
+    fd.append("score", String(Math.round(avg)));
+    fd.append("detail", JSON.stringify(results));
+    localStorage.setItem("dg_player", $("#player").value.trim());
 
-  msg($("#msg"), "enviando dublagem…");
-  const res = await fetch(`/api/videos/${videoId}/takes`, { method: "POST", body: fd });
-  const out = await res.json();
-  msg($("#msg"), res.ok ? `dublagem salva — nota ${Math.round(avg)}/100 🎉` : out.error, res.ok ? "ok" : "err");
-  reset();
-  await load();
+    msg($("#msg"), "enviando dublagem…");
+    const res = await fetch(`/api/videos/${videoId}/takes`, { method: "POST", body: fd });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error ?? "falha ao enviar a dublagem");
+    msg($("#msg"), `dublagem salva — nota ${Math.round(avg)}/100 🎉`, "ok");
+    saved = true;
+  } catch (err) {
+    msg($("#msg"), err?.message ?? "falha ao enviar a dublagem — tenta de novo", "err");
+  } finally {
+    s.stream?.getTracks().forEach((t) => t.stop());
+    s.ctx?.close();
+    reset();
+  }
+  if (saved) await load();
 }
 
 $("#start").addEventListener("click", start);
@@ -347,12 +400,12 @@ function renderBoard() {
     .sort((a, b) => b.score - a.score)
     .map(
       (t, k) => `<li>
-        <input type="checkbox" class="pick" value="${esc(t.id)}" checked />
+        <input type="checkbox" class="pick" value="${esc(t.id)}" aria-label="incluir take de ${esc(t.player)}" checked />
         <span class="pos">${k + 1}º</span>
         <b>${esc(t.player)}</b>
         <em>${esc(t.characters.map((c) => charById(c)?.name ?? c).join(", "))}</em>
         <span class="pts">${t.score ?? 0}</span>
-        <button class="del" data-id="${esc(t.id)}" title="apagar">✕</button>
+        <button class="del" data-id="${esc(t.id)}" title="apagar" aria-label="apagar take de ${esc(t.player)}">✕</button>
       </li>`,
     )
     .join("");

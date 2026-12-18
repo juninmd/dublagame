@@ -8,6 +8,7 @@
   --acc2: #4cc9f0;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: radial-gradient(1200px 600px at 50% -10%, #1b2140 0%, var(--bg) 60%);
@@ -28,6 +29,7 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--acc); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--acc2); outline-offset: 2px; }
 button.primary { background: linear-gradient(135deg, var(--acc), #c2185b); border: 0; font-weight: 600; }
 input[type="text"], input:not([type]), input[type="range"] { font: inherit; }
 input:not([type]), input[type="text"] {
@@ -102,6 +104,7 @@ video { width: 100%; display: block; background: #000; }
 .fld input { margin-top: 6px; }
 .cast { display: grid; gap: 8px; }
 .chip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 10px; cursor: pointer; }
+.chip:hover { border-color: var(--c); }
 .chip:has(input:checked) { background: #1b2135; border-color: var(--c); }
 .chip em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--dim); }
 

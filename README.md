@@ -57,6 +57,7 @@ Os scripts disponíveis em `package.json` são:
 | --- | --- |
 | `bun run dev` | `bun --watch src/index.ts` — servidor com reload. |
 | `bun run start` | `bun src/index.ts` — servidor sem watch. |
+| `bun test` | Testes unitários (parsers, elenco, API e IDs), sem rede. |
 
 Na primeira execução, `config.ts` cria `./data/videos` e o SQLite em `./data/dublagame.db`.
 
@@ -168,7 +169,7 @@ O schema tem três tabelas (`videos`, `takes`, `renders`) e um índice por `vide
 
 ## Deploy
 
-O `Dockerfile` usa `oven/bun:1.2-debian`, instala `ffmpeg` e o binário estático do `yt-dlp`, roda como usuário `app` (UID 10001), expõe a porta 3000 e declara `VOLUME ["/data"]` com healthcheck em `/healthz`.
+O `Dockerfile` usa `oven/bun:1.2-slim`, instala `ffmpeg`, `python3` e o binário estático mais recente do `yt-dlp`, roda como usuário `bun` (UID 1000), cria `/data` com esse dono, expõe a porta 3000 e declara `VOLUME ["/data"]` com healthcheck em `/healthz`.
 
 Build e execução local da imagem:
 
@@ -207,9 +208,10 @@ Ele precisa de rede (baixa um vídeo real) e escreve no `DATA_DIR` do servidor. 
 | --- | --- |
 | `validate.yml` | Validação de PR/push na `master` pelo workflow reutilizável de `juninmd/base-actions`. |
 | `sast.yml` | Análise estática (Semgrep) em `main`/`master` e sob demanda; no primeiro ciclo o relatório não bloqueia. |
-| `security.yml` | Varredura de segurança semanal e no push para `master`. |
-| `docker.yml` | Build e push da imagem no GHCR. |
-| `dependabot-auto-merge.yml` | Auto-merge de PRs do Dependabot quando todos os checks passam. |
+| `security.yml` | Varredura de segurança semanal e no push para `master` (Gitleaks/TruffleHog via base-actions). |
+| `docker.yml` | Build e push da imagem no GHCR em push na `master` ou `workflow_dispatch`. |
+
+Os workflows internos referenciam `juninmd/base-actions` sempre pelo branch `@main`, conforme o padrão do repositório.
 
 ## Imagens
 
