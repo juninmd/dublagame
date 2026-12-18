@@ -9,7 +9,7 @@ the final MP4 with `ffmpeg`. User-facing text is pt-BR.
 - Bun (`bun:sqlite` for the database), TypeScript with `"type": "module"`; the frontend is plain HTML/JS in `public/`
 - External binaries on `PATH`: `yt-dlp` (download) and `ffmpeg` (mix and cut)
 - Optional LLM labelling through an OpenAI-compatible gateway (`OPENAI_*`)
-- Docker image `oven/bun:1.2-debian`, runs as the `app` user (UID 10001), `HEALTHCHECK` on `/healthz`
+- Docker image `oven/bun:1.2-slim`, runs as the `bun` user (UID 1000), `/data` owned by `bun`, `HEALTHCHECK` on `/healthz`
 
 ## Commands
 
