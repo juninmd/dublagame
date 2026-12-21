@@ -208,7 +208,8 @@ Ele precisa de rede (baixa um vídeo real) e escreve no `DATA_DIR` do servidor. 
 | --- | --- |
 | `validate.yml` | Validação de PR/push na `master` pelo workflow reutilizável de `juninmd/base-actions`. |
 | `sast.yml` | Análise estática (Semgrep) em `main`/`master` e sob demanda; no primeiro ciclo o relatório não bloqueia. |
-| `security.yml` | Varredura de segurança semanal e no push para `master` (Gitleaks/TruffleHog via base-actions). |
+| `security.yml` | Varredura de segurança no push para `master` e sob demanda (Gitleaks/TruffleHog via base-actions). |
+| `comments-scan.yml` | Varredura de segredos em issues, comentários e reviews (Gitleaks/TruffleHog via base-actions). |
 | `docker.yml` | Build e push da imagem no GHCR em push na `master` ou `workflow_dispatch`. |
 
 Os workflows internos referenciam `juninmd/base-actions` sempre pelo branch `@main`, conforme o padrão do repositório.
