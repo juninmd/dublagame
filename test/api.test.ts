@@ -79,3 +79,22 @@ test("Range invalido e ignorado: 200 com o arquivo inteiro, nao 206", async () =
     expect(await res.text(), value).toBe(full);
   }
 });
+
+test("download e render interrompidos por reinicio viram erro, e o que terminou fica como estava", async () => {
+  db.upsertVideo("vid00000002", "https://youtu.be/vid00000002");
+  db.setVideo("vid00000002", { status: "downloading" });
+  const addRender = (id: string, status: string) =>
+    db.db.query("INSERT INTO renders (id, video_id, status, created_at) VALUES (?, 'vid00000001', ?, 0)").run(id, status);
+  addRender("r-meio", "rendering");
+  addRender("r-pronto", "ready");
+
+  db.failInterrupted();
+
+  const get = async (path: string) => (await app.fetch(new Request(`http://x${path}`))).json() as Promise<{ status: string; error: string | null }>;
+  const video = await get("/api/videos/vid00000002");
+  expect(video.status).toBe("error");
+  expect(video.error).toContain("reiniciou");
+  expect((await get("/api/renders/r-meio")).status).toBe("error");
+  expect((await get("/api/renders/r-pronto")).status).toBe("ready");
+  expect((await get("/api/videos/vid00000001")).status).toBe("ready");
+});

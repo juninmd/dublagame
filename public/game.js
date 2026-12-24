@@ -438,7 +438,9 @@ $("#render").addEventListener("click", async () => {
 
   for (let i = 0; i < 300; i++) {
     await new Promise((res) => setTimeout(res, 2000));
-    const st = await (await fetch(`/api/renders/${r.id}`)).json();
+    // Servidor reiniciando ou rede caindo nao encerra a espera: tenta de novo na proxima volta.
+    const st = await fetch(`/api/renders/${r.id}`).then((x) => x.json()).catch(() => null);
+    if (!st) continue;
     if (st.status === "ready") {
       msg($("#renderMsg"), "pronto! 🎬");
       $("#result").src = st.url;
