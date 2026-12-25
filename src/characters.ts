@@ -32,13 +32,10 @@ function bySpeakerPrefix(cues: Cue[]): { characters: Character[]; cues: Cue[] } 
     const idx = order.findIndex((n) => n.toLowerCase() === m[1].trim().toLowerCase());
     last = characters[Math.max(idx, 0)].id;
     const text = m[2].trim();
-    const drop = c.text.length - text.length;
-    return {
-      ...c,
-      text,
-      char: last,
-      words: c.words.filter((_, k) => k > 0 || drop === 0),
-    };
+    // O nome pode ter varias palavras ("DONA MARIA:") ou vir colado na fala ("ANA:oi"): so as ultimas palavras sao da fala.
+    const spoken = text.split(" ");
+    const words = c.words.slice(-spoken.length).map((w, k) => ({ ...w, w: spoken[k] }));
+    return { ...c, text, char: last, words };
   });
   return { characters, cues: out };
 }
