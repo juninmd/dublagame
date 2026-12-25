@@ -8,10 +8,16 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 /** Prefixo de orador em legenda manual: "NOME: fala". */
 export const SPEAKER_RE = /^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .]{1,18}?)\s*:\s*(.+)$/;
 
-/** Distribui palavras uniformemente quando a legenda nao tem tempo por palavra. */
-const spread = (tokens: string[], start: number, end: number) => {
-  const step = (end - start) / Math.max(tokens.length, 1);
-  return tokens.map((w, k) => ({ t: start + k * step, w }));
+/**
+ * Distribui palavras uniformemente quando a legenda nao tem tempo por palavra.
+ * O nome do orador ("ANA: oi") nao e falado: fica no inicio e nao gasta tempo da fala.
+ */
+const spread = (text: string, start: number, end: number) => {
+  const tokens = text.split(" ");
+  const spoken = text.match(SPEAKER_RE)?.[2].split(" ").length ?? tokens.length;
+  const name = tokens.length - spoken;
+  const step = (end - start) / Math.max(spoken, 1);
+  return tokens.map((w, k) => ({ t: start + Math.max(0, k - name) * step, w }));
 };
 
 /**
@@ -33,7 +39,7 @@ export function parseJson3(raw: string): Cue[] {
     const end = start + (ev.dDurationMs ?? 2000) / 1000;
     // faixa sem timing por palavra (seg unico com a frase toda): distribui no intervalo
     const tokens = text.split(" ");
-    const timed = words.length >= tokens.length ? words : spread(tokens, start, end);
+    const timed = words.length >= tokens.length ? words : spread(text, start, end);
     cues.push({ i: cues.length, start, end, text, words: timed, char: "c1" });
   }
   return mergeShort(cues);
@@ -78,7 +84,7 @@ export function parseVtt(raw: string): Cue[] {
     );
     if (!text) continue;
     const [start, end] = stamps;
-    cues.push({ i: cues.length, start, end, text, words: spread(text.split(" "), start, end), char: "c1" });
+    cues.push({ i: cues.length, start, end, text, words: spread(text, start, end), char: "c1" });
   }
   return mergeShort(cues);
 }

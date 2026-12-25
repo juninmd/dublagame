@@ -71,3 +71,25 @@ describe("parseJson3", () => {
     expect(cues[0].end).toBeCloseTo(3.9);
   });
 });
+
+test("o nome do orador nao gasta o tempo da fala no karaoke", () => {
+  const [ana, maria, colado, comum] = parseVtt(
+    [
+      "WEBVTT",
+      "00:00:10.000 --> 00:00:14.000\nANA: um dois tres quatro",
+      "00:00:20.000 --> 00:00:24.000\nDONA MARIA: um dois",
+      "00:00:30.000 --> 00:00:34.000\nANA:um dois",
+      "00:00:40.000 --> 00:00:44.000\num dois",
+    ].join("\n\n"),
+  );
+  // A primeira palavra falada acende quando a fala comeca, e as outras dividem o intervalo inteiro.
+  expect(ana.words.map((w) => w.t)).toEqual([10, 10, 11, 12, 13]);
+  expect(maria.words.map((w) => w.t)).toEqual([20, 20, 20, 22]);
+  expect(colado.words.map((w) => w.t)).toEqual([30, 32]);
+  expect(comum.words.map((w) => w.t)).toEqual([40, 42]);
+});
+
+test("json3 com a frase inteira num segmento segue a mesma regra", () => {
+  const [cue] = parseJson3(JSON.stringify({ events: [{ tStartMs: 1000, dDurationMs: 2000, segs: [{ utf8: "ANA: um dois" }] }] }));
+  expect(cue.words.map((w) => w.t)).toEqual([1, 1, 2]);
+});
