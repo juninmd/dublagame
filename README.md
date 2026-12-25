@@ -1,14 +1,34 @@
 # 🎙️ dublagame
 
 <p align="center">
-  <img src="docs/readme/hero.png" alt="Banner ilustrativo do dublagame (mockup com dados fictícios)" width="100%">
+  <img src="docs/readme/banner.png" alt="Dublagame: a sala de dublagem no computador e no celular, com a legenda acendendo palavra por palavra" width="100%">
 </p>
 
 **Duble vídeos do YouTube em karaokê: a legenda acende palavra por palavra, o navegador grava sua voz e o app devolve um MP4 com a sua dublagem mixada.**
 
 App web auto-hospedado que baixa vídeo e legenda com `yt-dlp`, separa as falas por personagem, grava cada jogador no `MediaRecorder` e monta o vídeo final com `ffmpeg`. Serve para brincar de dublagem com os amigos, sem instalar nada além de um navegador.
 
-**Índice:** [O que faz](#o-que-faz) · [Como funciona](#como-funciona) · [Requisitos](#requisitos) · [Rodar local](#rodar-local) · [Configuração](#configuração) · [Uso](#uso) · [API](#api) · [Arquitetura](#arquitetura) · [Direitos autorais](#direitos-autorais-e-uso-responsável) · [Deploy](#deploy) · [Testes](#testes-e-ci) · [Limitações](#limitações) · [Licença](#licença)
+**Índice:** [Telas](#telas) · [O que faz](#o-que-faz) · [Como funciona](#como-funciona) · [Requisitos](#requisitos) · [Rodar local](#rodar-local) · [Configuração](#configuração) · [Uso](#uso) · [API](#api) · [Arquitetura](#arquitetura) · [Direitos autorais](#direitos-autorais-e-uso-responsável) · [Deploy](#deploy) · [Testes](#testes-e-ci) · [Limitações](#limitações) · [Licença](#licença)
+
+## Telas
+
+<table>
+<tr>
+<td width="62%"><img src="docs/readme/play.png" alt="Sala de dublagem: vídeo com a fala em karaokê, pontos no canto, escolha de personagem e placar ao lado"><br><b>Gravando</b>: a palavra acende na hora de falar, e o original fica mudo na tua fala.</td>
+<td width="38%" rowspan="2"><img src="docs/readme/score.png" alt="Placar com duas dublagens, notas 97 e 85, vídeo dublado pronto para tocar e baixar e editor de falas"><br><b>Placar e vídeo pronto</b>: cada um dubla um personagem, e o app junta as vozes num MP4.</td>
+</tr>
+<tr>
+<td><img src="docs/readme/home.png" alt="Página inicial com o campo do link do YouTube e um vídeo já preparado"><br><b>Início</b>: cola o link ou volta para um vídeo já preparado.</td>
+</tr>
+</table>
+
+<p align="center">
+  <img src="docs/readme/phone.png" alt="Sala de dublagem no celular, com a legenda embaixo do vídeo e o botão Parar" width="260">
+  <br>
+  <sub>No celular, a legenda fica embaixo do vídeo.</sub>
+</p>
+
+<sub>Capturas do app rodando, com um vídeo de teste feito para este projeto, nomes fictícios e uma voz sintética no lugar do microfone.</sub>
 
 ## O que faz
 
@@ -84,7 +104,7 @@ O `.env.example` traz `OPENAI_MODEL=cloud/gemma3` como exemplo; o padrão do có
 1. **Prepare o vídeo.** Cole o link na página inicial. O status passa por `pending` → `downloading` → `ready` (ou `error`, com a mensagem do `yt-dlp`).
 2. **Confira o elenco.** Em `/jogar/<id>`, o editor lista cada fala com seu personagem. Renomeie, crie personagens (até 6) e salve; a alteração vale para todos os jogadores.
 3. **Escolha seu personagem.** Marque um ou mais chips de elenco. O botão de gravar só libera com pelo menos um selecionado.
-4. **Grave.** O app começa a gravar, faz uma contagem de 3 segundos e dá play do início; a legenda acende e o offset entre o início da gravação e o play é enviado junto com o take. A voz original do seu personagem é silenciada; a dos outros continua.
+4. **Grave.** O app começa a gravar, faz uma contagem de 3 segundos e dá play do início; a legenda acende e o offset entre o início da gravação e o play é enviado junto com o take. A voz original do seu personagem é silenciada; a dos outros continua. **Parar** durante a contagem cancela sem salvar nada; depois que o vídeo começa, envia o que foi gravado.
 5. **Veja a nota.** Ao terminar, a média das falas é enviada junto com o take. O placar ordena por essa nota; o botão de lixeira apaga o take e o arquivo WebM.
 6. **Renderize.** Marque os takes que entram na mixagem e gere o MP4. O resultado fica disponível para tocar e baixar em `/media/<videoId>/render/<renderId>.mp4`.
 
@@ -202,7 +222,7 @@ bunx playwright install chromium
 node test/smoke.mjs http://localhost:3000
 ```
 
-Ele precisa de rede (baixa um vídeo real) e escreve no `DATA_DIR` do servidor. O segundo argumento opcional permite trocar o vídeo de teste; o padrão do script é `https://youtu.be/jNQXAC9IVRw`.
+Ele precisa de rede (baixa um vídeo real) e escreve no `DATA_DIR` do servidor. O segundo argumento opcional permite trocar o vídeo de teste; o padrão do script é `https://youtu.be/jNQXAC9IVRw`. Para rodar sem rede, aponte `YTDLP_BIN` para um script que imite o `yt-dlp`: com `--dump-json` ele imprime os metadados, e com `-o` copia um `video.mp4` e um `video.pt-BR.vtt` para a pasta pedida.
 
 | Workflow | O que checa |
 | --- | --- |
@@ -213,18 +233,6 @@ Ele precisa de rede (baixa um vídeo real) e escreve no `DATA_DIR` do servidor. 
 | `docker.yml` | Build e push da imagem no GHCR em push na `master` ou `workflow_dispatch`. |
 
 Os workflows internos referenciam `juninmd/base-actions` sempre pelo branch `@main`, conforme o padrão do repositório.
-
-## Imagens
-
-> [!NOTE]
-> **Mockups ilustrativos.** As telas abaixo foram geradas em HTML com dados fictícios (Playwright) e não são capturas de uma instalação real.
-
-<p align="center">
-  <img src="docs/readme/studio.png" alt="Estúdio de dublagem — mockup ilustrativo com dados fictícios" width="100%">
-  <br>
-  <sub>Estúdio de dublagem — dados fictícios.</sub>
-</p>
-
 
 ## Limitações
 

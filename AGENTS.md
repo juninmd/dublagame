@@ -34,7 +34,7 @@ docker build -t dublagame .
 - `src/db.ts`: SQLite schema and queries
 - `public/`: `home.js`, `play.html`, `game.js` (karaoke, recording, scoring), `app.css`
 - `test/`: unit tests (`*.test.ts`) and `smoke.mjs`
-- `docs/readme/`: README images (the banner is a mockup with fictitious data)
+- `docs/readme/`: README screenshots of the running app, with a synthetic video; retake them when the UI changes
 
 ## Conventions
 
@@ -60,7 +60,10 @@ docker build -t dublagame .
 - The microphone (`getUserMedia`) works only on `localhost` or HTTPS.
 - The Dockerfile downloads the latest `yt-dlp` release at build time, so the image is not reproducible on its own.
 - Data lives under `DATA_DIR` (`/data` in Docker): SQLite, videos, takes and renders. Back it up before changing the schema.
-- The smoke test needs a real YouTube URL and network access; it cannot run in CI as a unit test.
+- The smoke test needs a real YouTube URL and network access, so it is not in CI. Offline, point `YTDLP_BIN` to a script that prints metadata
+  JSON for `--dump-json` and copies a `video.mp4` and a `video.pt-BR.vtt` into the folder of `-o`.
+- A line's word times are computed at ingest and stored: a parser fix only reaches videos prepared after it.
+- `public/` has no unit tests. Check a UI change with the smoke test and at a phone width (390 px).
 - `MAX_DURATION_SEC` caps accepted video length (default 900 s).
 
 
