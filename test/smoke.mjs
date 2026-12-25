@@ -60,6 +60,16 @@ await page.fill("#player", "Robo QA");
 await page.locator("#cast input").first().check();
 ok("botao gravar libera ao escolher personagem", !(await page.locator("#start").isDisabled()));
 
+// parar na contagem cancela: nada enviado, video parado e o botao de gravar de volta
+const takesBefore = (await api(`/api/videos/${id}`)).body.takes.length;
+await page.click("#start");
+await page.waitForFunction(() => !document.querySelector("#countdown").hidden, { timeout: 10000 });
+await page.click("#stop");
+await page.waitForTimeout(3500); // mais que a contagem inteira
+const takesAfter = (await api(`/api/videos/${id}`)).body.takes.length;
+const paused = await page.evaluate(() => document.querySelector("video").paused);
+ok("parar na contagem cancela a gravacao", takesAfter === takesBefore && paused && (await page.locator("#start").isVisible()));
+
 await page.click("#start");
 await page.waitForFunction(() => !document.querySelector("video").paused, { timeout: 20000 });
 ok("video toca depois da contagem", true);
