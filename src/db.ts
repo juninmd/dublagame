@@ -84,3 +84,16 @@ export function setVideo(id: string, patch: Partial<VideoRow>) {
   const sql = `UPDATE videos SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`;
   db.query(sql).run(...keys.map((k) => (patch as Record<string, unknown>)[k] as never), id);
 }
+
+/**
+ * Download e render vivem so na memoria do processo: o que estava no meio quando o servidor
+ * caiu nunca termina sozinho. Vira erro na subida, para a tela parar de esperar e deixar tentar de novo.
+ */
+export function failInterrupted() {
+  db.query("UPDATE videos SET status = 'error', error = ? WHERE status IN ('pending', 'downloading')").run(
+    "O servidor reiniciou no meio do download. Clica em Preparar de novo.",
+  );
+  db.query("UPDATE renders SET status = 'error', error = ? WHERE status = 'rendering'").run(
+    "O servidor reiniciou no meio da renderização. Gera o vídeo de novo.",
+  );
+}
