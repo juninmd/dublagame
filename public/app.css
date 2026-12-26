@@ -124,3 +124,31 @@ details summary { cursor: pointer; font-size: 15px; }
 .line .t { color: var(--dim); }
 .line select { background: #0e1220; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 4px; font: inherit; font-size: 12px; }
 .line .txt { color: #c3cadf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* celular: a legenda sai de cima do video (cobria quem esta falando) e o que se toca ganha tamanho de dedo */
+@media (max-width: 700px) {
+  .topbar { flex-wrap: wrap; gap: 4px 12px; padding: 10px 14px; }
+  .topbar h1 { order: 3; flex-basis: 100%; }
+  .topbar .back { padding: 11px 0; }
+  .topbar .tag { margin-left: auto; }
+  .stage { padding: 12px; gap: 14px; }
+  #video { max-height: 48vh; max-height: 48dvh; } /* video em pe (Shorts): a legenda continua na tela */
+  /* altura fixa para falas de ate 3 linhas: os botoes nao pulam a cada fala */
+  .karaoke { position: static; background: #060812; padding: 12px 14px; display: flex; flex-direction: column; min-height: 178px; }
+  .cue-now { margin: auto 0; font-size: 24px; line-height: 1.35; }
+  .cue-now.other, .cue-now.waiting { font-size: 19px; }
+  .controls { gap: 6px 12px; margin-top: 12px; }
+  .hint { margin: 8px 0; }
+  .controls button { flex: 1 1 100%; min-height: 52px; font-size: 17px; }
+  .vol, .chk { min-height: 44px; }
+  .vol { flex: 1 1 160px; }
+  .vol input { flex: 1; min-width: 0; width: 70px; }
+  .chip { min-height: 48px; }
+  .chip input, .chk input, .board .pick { width: 20px; height: 20px; }
+  .side button, .board .del, details summary { min-height: 44px; }
+  .board .del { min-width: 44px; }
+  details summary { padding: 8px 0; }
+  .line { grid-template-columns: 44px 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .line select { min-height: 44px; font-size: 16px; } /* abaixo de 16px o iPhone da zoom sozinho */
+  .line .txt { grid-column: 1 / -1; white-space: normal; font-size: 14px; }
+}
