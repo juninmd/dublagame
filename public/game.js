@@ -4,7 +4,9 @@ const video = $("#video");
 
 let data = null;
 let mine = new Set();
-let session = null; // { rec, chunks, samples, offset, cursor, score[], combo }
+let session = null; // { rec, chunks, samples, offset, cursor, score[], combo, rolling }
+let attempt = 0; // muda a cada Gravar ou cancelamento: o que ficou esperando de uma tentativa velha se descobre velho
+let countTimer = 0;
 let paintedKey = ""; // cache do cue desenhado no karaoke
 let wordEls = [];
 
@@ -261,11 +263,13 @@ function flash(score, combo) {
 /* ---------- gravacao ---------- */
 
 async function start() {
+  const id = ++attempt;
   const practice = $("#practice").checked;
   $("#start").hidden = true;
   $("#stop").hidden = false;
   $("#hud").hidden = false;
   $("#score").textContent = "0";
+  msg($("#msg"), "");
   $("#whoBadge").textContent = [...mine].map((id) => charById(id)?.name).join(" + ");
 
   let rec = null;
@@ -279,9 +283,11 @@ async function start() {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
+      if (id !== attempt) return;
       msg($("#msg"), "sem acesso ao microfone — liga a permissão ou usa o modo treino", "err");
       return reset();
     }
+    if (id !== attempt) return stream.getTracks().forEach((t) => t.stop());
     const ctx = new AudioContext();
     const an = ctx.createAnalyser();
     an.fftSize = 1024;
@@ -295,8 +301,9 @@ async function start() {
     }, 40);
 
     rec = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" });
-    session = { rec, stream, ctx, tick, chunks: [], samples, cursor: 0, results: [], total: 0, combo: 0, myCues: myCues(), offset: 0 };
-    rec.ondataavailable = (e) => e.data.size && session.chunks.push(e.data);
+    const chunks = [];
+    session = { rec, stream, ctx, tick, chunks, samples, cursor: 0, results: [], total: 0, combo: 0, myCues: myCues(), offset: 0 };
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.start(1000);
     recStart = performance.now();
   } else {
@@ -304,8 +311,12 @@ async function start() {
   }
 
   await countdown(3);
+  if (id !== attempt) return;
   video.currentTime = 0;
-  await video.play();
+  const played = await video.play().then(() => true, () => false);
+  if (id !== attempt) return video.pause();
+  if (!played) return cancel("o vídeo não tocou — tenta de novo", "err");
+  session.rolling = true;
   session.offset = recStart ? (recStart - performance.now()) / 1000 : 0;
   loop();
   video.onended = () => finish();
@@ -321,10 +332,28 @@ function countdown(n) {
         el.hidden = true;
         return done();
       }
-      setTimeout(step, 700);
+      countTimer = setTimeout(step, 700);
     };
     step();
   });
+}
+
+/** Parar antes do video comecar: nada foi dublado, entao nada e enviado nem entra no placar. */
+function cancel(text = "gravação cancelada", kind = "info") {
+  attempt++;
+  video.pause();
+  clearTimeout(countTimer);
+  $("#countdown").hidden = true;
+  clearInterval(session?.tick);
+  if (session?.rec) session.rec.stop();
+  release(session);
+  msg($("#msg"), text, kind);
+  reset();
+}
+
+function release(s) {
+  s?.stream?.getTracks().forEach((t) => t.stop());
+  s?.ctx?.close();
 }
 
 function reset() {
@@ -337,7 +366,8 @@ function reset() {
 
 async function finish() {
   const s = session;
-  if (!s || s.finishing) return;
+  if (!s?.rolling) return cancel();
+  if (s.finishing) return;
   s.finishing = true;
   video.pause();
   cancelAnimationFrame(rafId);
@@ -378,15 +408,14 @@ async function finish() {
   } catch (err) {
     msg($("#msg"), err?.message ?? "falha ao enviar a dublagem — tenta de novo", "err");
   } finally {
-    s.stream?.getTracks().forEach((t) => t.stop());
-    s.ctx?.close();
+    release(s);
     reset();
   }
   if (saved) await load();
 }
 
 $("#start").addEventListener("click", start);
-$("#stop").addEventListener("click", finish);
+$("#stop").addEventListener("click", () => finish());
 $("#vol").addEventListener("input", () => (video.volume = Number($("#vol").value) / 100));
 
 /* ---------- placar + render ---------- */
