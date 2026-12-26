@@ -30,7 +30,12 @@ $("#form").addEventListener("submit", async (e) => {
 async function poll(id) {
   for (let i = 0; i < 240; i++) {
     await new Promise((r) => setTimeout(r, 2000));
-    const v = await (await fetch(`/api/videos/${id}`)).json();
+    // Servidor reiniciando ou rede caindo nao encerra a espera: tenta de novo na proxima volta.
+    const v = await fetch(`/api/videos/${id}`).then((r) => r.json()).catch(() => null);
+    if (!v) {
+      say("Sem resposta do servidor, tentando de novo…");
+      continue;
+    }
     if (v.status === "ready") return (location.href = `/jogar/${id}`);
     if (v.status === "error") {
       say(v.error ?? "não deu", "err");

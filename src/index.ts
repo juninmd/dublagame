@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { existsSync, rmSync, statSync } from "node:fs";
 import { PORT, ensureDirs, rendersDir, takesDir, videoDir } from "./config";
-import { db, getVideo, listVideos, setVideo, upsertVideo, type Character, type Cue } from "./db";
+import { db, failInterrupted, getVideo, listVideos, setVideo, upsertVideo, type Character, type Cue } from "./db";
 import { ingestAsync, youtubeId } from "./pipeline";
 import { renderAsync, type TakeInput } from "./render";
 import { mkChar } from "./characters";
+
+failInterrupted();
 
 const app = new Hono();
 /** NaN/Infinity viram NULL no SQLite e quebram o render; campo invalido vale 0. */
